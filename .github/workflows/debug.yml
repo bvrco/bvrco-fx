@@ -1,0 +1,41 @@
+name: Debug build (Windows)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Debug)
+        run: cmake -S . -B build -A x64
+
+      - name: Build plugin (Debug)
+        run: cmake --build build --config Debug --parallel 4 --target bvrco_fx_plugin_VST3
+
+      - name: Collect Debug VST3
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item -Recurse "build/Source/Plugin/bvrco_fx_plugin_artefacts/Debug/VST3/*.vst3" dist/
+          Compress-Archive -Path dist/* -DestinationPath "bvrco-fx-windows-vst3-DEBUG.zip"
+
+      # In Debug builds JUCE prints "JUCE Assertion failure in <file>:<line>" before failing,
+      # so this log shows exactly where the plugin breaks while loading.
+      - name: pluginval (Debug, shows assertion location)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pv.zip
+          Expand-Archive pv.zip -DestinationPath pv
+          ./pv/pluginval.exe --strictness-level 5 --validate-in-process "dist/bvrco FX.vst3" 2>&1 | Tee-Object -FilePath pluginval-debug.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bvrco-fx-windows-DEBUG
+          path: |
+            bvrco-fx-windows-vst3-DEBUG.zip
+            pluginval-debug.log
