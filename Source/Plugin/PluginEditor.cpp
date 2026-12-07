@@ -101,7 +101,6 @@ private:
 BvrcoEditor::BvrcoEditor (BvrcoProcessor& p) : AudioProcessorEditor (&p), proc (p)
 {
     setLookAndFeel (&lnf);
-    setSize (1180, 790);
 
     auto& apvts = proc.getApvts();
     auto& engine = proc.getEngine();
@@ -158,6 +157,9 @@ BvrcoEditor::BvrcoEditor (BvrcoProcessor& p) : AudioProcessorEditor (&p), proc (
     showTab (0);
     startTimerHz (10);
     timerCallback();
+
+    // Must come last: setSize() calls resized() immediately, which needs every child created above.
+    setSize (1180, 790);
 }
 
 BvrcoEditor::~BvrcoEditor() { setLookAndFeel (nullptr); }
@@ -189,6 +191,10 @@ void BvrcoEditor::paint (juce::Graphics& g)
 
 void BvrcoEditor::resized()
 {
+    if (outMeter == nullptr || inMeter == nullptr || mixKnob == nullptr || outKnob == nullptr || inKnob == nullptr
+        || scope == nullptr || sequencer == nullptr || modPanel == nullptr || settings == nullptr)
+        return;   // constructor not finished yet
+
     auto r = getLocalBounds();
     auto top = r.removeFromTop (68).reduced (16, 10);
     top.removeFromLeft (170);
